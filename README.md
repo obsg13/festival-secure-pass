@@ -47,6 +47,8 @@ festival-secure-pass/
 │   │   └── protected.js
 │   └── validators/
 │       └── auth.js
+├── tests/
+│   └── auth.test.js
 ├── .env.example
 └── package.json
 ```
@@ -69,7 +71,7 @@ festival-secure-pass/
 | `PATCH /api/admin/users/:id/role`  |          |          |              | oui   |
 | `DELETE /api/admin/users/:id`      |          |          |              | oui   |
 
-## Exemples de requêtes
+## Authentification : inscription, connexion, tokens
 
 ### POST /auth/register
 
@@ -153,11 +155,9 @@ Réponse (200) :
 { "message": "Déconnexion réussie" }
 ```
 
----
+## Routes protégées : exemples par niveau d'accès
 
-### GET /api/me
-
-> Rôle requis : tous
+### GET /api/me — accessible à tous les rôles authentifiés
 
 ```bash
 curl http://localhost:3000/api/me \
@@ -181,73 +181,7 @@ Erreur - token manquant (401) :
 
 ---
 
-### GET /api/programme
-
-> Rôle requis : tous
-
-```bash
-curl http://localhost:3000/api/programme \
-  -H "Authorization: Bearer <access_token>"
-```
-
-Réponse (200) :
-```json
-{
-  "events": [
-    { "id": 1, "titre": "Ouverture", "date": "2026-07-10", "lieu": "Grande salle" },
-    { "id": 2, "titre": "Expo portrait", "date": "2026-07-11", "lieu": "Galerie A" },
-    { "id": 3, "titre": "Remise des prix", "date": "2026-07-13", "lieu": "Auditorium" }
-  ]
-}
-```
-
----
-
-### GET /api/billets
-
-> Rôle requis : tous
-
-```bash
-curl http://localhost:3000/api/billets \
-  -H "Authorization: Bearer <access_token>"
-```
-
-Réponse (200) :
-```json
-{
-  "billets": [
-    { "id": "BIL-001", "type": "Journée", "date": "2026-07-11", "userId": 1 },
-    { "id": "BIL-002", "type": "Pass 3 jours", "date": "2026-07-10", "userId": 1 }
-  ]
-}
-```
-
----
-
-### GET /api/expositions
-
-> Rôle requis : tous
-
-```bash
-curl http://localhost:3000/api/expositions \
-  -H "Authorization: Bearer <access_token>"
-```
-
-Réponse (200) :
-```json
-{
-  "expositions": [
-    { "id": "EXP-001", "titre": "Lumière naturelle", "exposant": "Marie Dupont", "salle": "Galerie A" },
-    { "id": "EXP-002", "titre": "Urban Chrome", "exposant": "Jean Martin", "salle": "Galerie B" }
-  ]
-}
-```
-
----
-
-### POST /api/expositions
-
-> Rôle requis : exposant, organisateur, admin
+### POST /api/expositions — réservée à exposant, organisateur, admin
 
 ```bash
 curl -X POST http://localhost:3000/api/expositions \
@@ -271,58 +205,14 @@ Réponse (201) :
 }
 ```
 
-Erreur - rôle insuffisant (403) :
+Erreur - rôle insuffisant, ex: appel par un visiteur (403) :
 ```json
 { "error": "Accès refusé" }
 ```
 
 ---
 
-### POST /api/valider-entree
-
-> Rôle requis : organisateur, admin
-
-```bash
-curl -X POST http://localhost:3000/api/valider-entree \
-  -H "Authorization: Bearer <access_token>" \
-  -H "Content-Type: application/json" \
-  -d '{"billetId": "BIL-001"}'
-```
-
-Réponse (200) :
-```json
-{
-  "message": "Entrée validée",
-  "billetId": "BIL-001",
-  "validePar": 2,
-  "valideAt": "2026-07-10T09:15:00.000Z"
-}
-```
-
----
-
-### GET /api/admin/users
-
-> Rôle requis : organisateur, admin
-
-```bash
-curl http://localhost:3000/api/admin/users \
-  -H "Authorization: Bearer <access_token>"
-```
-
-Réponse (200) :
-```json
-[
-  { "id": 1, "email": "alice@example.com", "role": "visiteur", "created_at": "2026-07-10 09:00:00" },
-  { "id": 2, "email": "bob@example.com", "role": "exposant", "created_at": "2026-07-10 09:05:00" }
-]
-```
-
----
-
-### PATCH /api/admin/users/:id/role
-
-> Rôle requis : admin
+### PATCH /api/admin/users/:id/role — réservée à admin
 
 ```bash
 curl -X PATCH http://localhost:3000/api/admin/users/2/role \
@@ -339,28 +229,26 @@ Réponse (200) :
 }
 ```
 
----
+### Autres routes /api/*
 
-### DELETE /api/admin/users/:id
+Même mécanisme d'authentification/autorisation que ci-dessus, données simulées :
 
-> Rôle requis : admin
+| Route                          | Rôle requis                  | Description                          |
+|---------------------------------|-------------------------------|---------------------------------------|
+| `GET /api/programme`            | tous                          | Liste des événements du festival      |
+| `GET /api/billets`              | tous                          | Billets de l'utilisateur connecté     |
+| `GET /api/expositions`          | tous                          | Liste des expositions                 |
+| `POST /api/valider-entree`      | organisateur, admin           | Valide un billet à l'entrée           |
+| `GET /api/admin/users`          | organisateur, admin           | Liste tous les comptes                |
+| `DELETE /api/admin/users/:id`   | admin                         | Supprime un compte                    |
+
+## Tests
 
 ```bash
-curl -X DELETE http://localhost:3000/api/admin/users/2 \
-  -H "Authorization: Bearer <access_token>"
+npm test
 ```
 
-Réponse (200) :
-```json
-{ "message": "Utilisateur supprimé", "id": "2" }
-```
-
-Erreur - utilisateur introuvable (404) :
-```json
-{ "error": "Utilisateur introuvable" }
-```
-
----
+3 tests couvrant l'inscription, l'échec de connexion et l'accès refusé sans token (voir `tests/auth.test.js`).
 
 ## Sécurité
 
